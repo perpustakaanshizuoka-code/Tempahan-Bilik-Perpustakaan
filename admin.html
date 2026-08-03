@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Admin - Perpustakaan Shizuoka</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="top-bar">
+      <div class="brand-section">
+        <img src="images/tvetmara.jpg" alt="TVETMARA Logo" style="height: 60px; width: auto; object-fit: contain;">
+        <div class="brand-title">
+          <h1>Perpustakaan Shizuoka (Admin)</h1>
+          <h2>TVETMARA MARA Japan Industrial Institute (MJII)</h2>
+        </div>
+      </div>
+      <nav>
+        <a href="index.html" class="nav-btn">Kembali ke Paparan Pelajar</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <!-- Login Section -->
+    <div id="admin-login-sec" class="card login-box">
+      <h3>Log Masuk Admin</h3>
+      <form id="admin-login-form">
+        <div class="form-group" style="margin-bottom: 15px;">
+          <label for="admin-user">Nama Pengguna</label>
+          <input type="text" id="admin-user" required>
+        </div>
+        <div class="form-group" style="margin-bottom: 15px;">
+          <label for="admin-pass">Kata Laluan</label>
+          <input type="password" id="admin-pass" required>
+        </div>
+        <button type="submit" class="btn-submit" style="margin-top:0;">Log Masuk</button>
+      </form>
+    </div>
+
+    <!-- Dashboard Section -->
+    <div id="admin-dashboard-sec" class="hidden">
+      <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <h3>Panel Admin</h3>
+          <p style="font-size: 0.9rem; color: #555;">Selamat Datang, Admin</p>
+        </div>
+        <button id="logout-btn" style="background: var(--mara-red); color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold;">Log Keluar</button>
+      </div>
+
+      <div class="card">
+        <h3>Senarai Keseluruhan Tempahan</h3>
+        
+        <!-- BAR CARIAN (SEARCH BAR) -->
+        <div class="filter-bar" style="margin-top: 15px;">
+          <label for="admin-search">Cari Tempahan:</label>
+          <input type="text" id="admin-search" placeholder="Taip nama, nombor telefon, kelas, bilik, tujuan, atau tarikh..." style="flex: 1; min-width: 200px;">
+        </div>
+
+        <!-- Dibungkus dengan table-responsive untuk phone -->
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Nama Penuh</th>
+                <th>Nombor Telefon</th>
+                <th>Kelas</th>
+                <th>Bilik</th>
+                <th>Tujuan</th>
+                <th>Tarikh</th>
+                <th>Tempoh Masa</th>
+                <th>Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="admin-booking-list">
+              <!-- Populated from Firebase -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    &copy; TVETMARA MARA Japan Industrial Institute (MJII). Hak Cipta Terpelihara. Sistem Tempahan Perpustakaan Shizuoka.
+  </footer>
+
+  <!-- Firebase JavaScript Modular SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, onSnapshot, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // Konfigurasi Firebase Anda
+    const firebaseConfig = {
+      apiKey: "AIzaSyCsUiMDYZrWaB0WU2jAFGA-1BDhrGIN_MU",
+      authDomain: "shizuoka-library.firebaseapp.com",
+      projectId: "shizuoka-library",
+      storageBucket: "shizuoka-library.firebasestorage.app",
+      messagingSenderId: "680884767902",
+      appId: "1:6808847767902:web:131ff063a25885a64ebf8f",
+      measurementId: "G-40MPVEK8W3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let currentReservations = [];
+
+    document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const user = document.getElementById('admin-user').value;
+      const pass = document.getElementById('admin-pass').value;
+
+      if (user === "admin" && pass === "admin123") {
+        document.getElementById('admin-login-sec').classList.add('hidden');
+        document.getElementById('admin-dashboard-sec').classList.remove('hidden');
+        listenAdminBookings();
+      } else {
+        alert("Nama Pengguna atau Kata Laluan Salah. (Lalai: admin / admin123)");
+      }
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      document.getElementById('admin-login-sec').classList.remove('hidden');
+      document.getElementById('admin-dashboard-sec').classList.add('hidden');
+      document.getElementById('admin-user').value = '';
+      document.getElementById('admin-pass').value = '';
+    });
+
+    function listenAdminBookings() {
+      const reservationsRef = collection(db, "shizuoka_bookings");
+      
+      onSnapshot(reservationsRef, (snapshot) => {
+        currentReservations = [];
+        snapshot.forEach((doc) => {
+          currentReservations.push({ id: doc.id, ...doc.data() });
+        });
+        renderAdminTable();
+      });
+    }
+
+    // Live filter carian
+    document.getElementById('admin-search').addEventListener('input', renderAdminTable);
+
+    function renderAdminTable() {
+      const tableBody = document.getElementById('admin-booking-list');
+      const searchTerm = document.getElementById('admin-search').value.toLowerCase().trim();
+      tableBody.innerHTML = '';
+
+      const filteredReservations = currentReservations.filter(item => {
+        const name = (item.name || '').toLowerCase();
+        const phone = (item.phone || '').toLowerCase();
+        const className = (item.className || '').toLowerCase();
+        const room = (item.room || '').toLowerCase();
+        const purpose = (item.purpose || '').toLowerCase();
+        const date = (item.date || '').toLowerCase();
+
+        return name.includes(searchTerm) || 
+               phone.includes(searchTerm) || 
+               className.includes(searchTerm) || 
+               room.includes(searchTerm) || 
+               purpose.includes(searchTerm) ||
+               date.includes(searchTerm);
+      });
+
+      if (filteredReservations.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center;">Tiada rekod tempahan yang sepadan dijumpai.</td></tr>`;
+        return;
+      }
+
+      filteredReservations.forEach((item, index) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${index + 1}</td>
+          <td>${item.name}</td>
+          <td>${item.phone}</td>
+          <td>${item.className}</td>
+          <td>${item.room}</td>
+          <td>${item.purpose || '-'}</td>
+          <td>${item.date}</td>
+          <td>${item.startTime} - ${item.endTime}</td>
+          <td>
+            <button class="delete-btn" data-id="${item.id}" style="background:#dc3545; color:white; border:none; padding:6px 12px; border-radius:3px; cursor:pointer; font-size:0.8rem; font-weight:bold; white-space:nowrap;">Padam / Batal</button>
+          </td>
+        `;
+        tableBody.appendChild(row);
+      });
+
+      document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const docId = e.target.getAttribute('data-id');
+          if (confirm("Adakah anda pasti ingin membatalkan dan memadam tempahan ini?")) {
+            try {
+              await deleteDoc(doc(db, "shizuoka_bookings", docId));
+              alert("Tempahan berjaya dipadam.");
+            } catch (err) {
+              alert("Ralat semasa memadam tempahan: " + err.message);
+            }
+          }
+        });
+      });
+    }
+  </script>
+</body>
+</html>

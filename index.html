@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Perpustakaan Shizuoka - Sistem Tempahan Bilik</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="top-bar">
+      <div class="brand-section">
+        <img src="images/tvetmara.jpg" alt="TVETMARA Logo" style="height: 60px; width: auto; object-fit: contain;">
+        <div class="brand-title">
+          <h1>Perpustakaan Shizuoka</h1>
+          <h2>TVETMARA MARA Japan Industrial Institute (MJII)</h2>
+        </div>
+      </div>
+      <nav>
+        <a href="admin.html" class="nav-btn">Portal Admin</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="info-text">
+      <strong>Waktu Operasi:</strong> Isnin – Jumaat (Tutup pada Sabtu & Ahad, Cuti Umum)<br>
+      <strong>Waktu Operasi:</strong>
+      <br>• Sesi 1: 08:00 AM – 05:00 PM
+      <br>• Sesi 2: 08:00 PM – 12:00 AM (Tengah Malam)
+    </div>
+
+    <!-- Live Room Status -->
+    <div class="card">
+      <h3>Status Bilik</h3>
+      
+      <div class="filter-bar">
+        <label for="status-date-filter">Sila Pilih Tarikh:</label>
+        <input type="date" id="status-date-filter">
+        <span id="selected-day-label" style="font-weight: 600; color: var(--mara-red);"></span>
+      </div>
+
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Nama Bilik</th>
+              <th>Status</th>
+              <th>Jam Ditempah / Tempahan Aktif</th>
+            </tr>
+          </thead>
+          <tbody id="public-status-list">
+            <!-- Populated from Firebase -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Reservation Form -->
+    <div class="card">
+      <h3>Borang Tempahan Bilik</h3>
+      <form id="booking-form">
+        <div class="form-grid">
+          
+          <div class="form-group">
+            <label for="fullname">Nama Penuh</label>
+            <input type="text" id="fullname" placeholder="Contoh: Ali bin Abu" required>
+          </div>
+
+          <div class="form-group">
+            <label for="phone">Nombor Telefon</label>
+            <input type="tel" id="phone" placeholder="Contoh: 0123456789" required>
+          </div>
+
+          <div class="form-group">
+            <label for="classname">Kelas / Kumpulan</label>
+            <input type="text" id="classname" placeholder="Contoh: 3 DPE" required>
+          </div>
+
+          <div class="form-group">
+            <label for="room-select">Pilih Bilik</label>
+            <select id="room-select" required>
+              <option value="">-- Pilih Bilik --</option>
+              <option value="Discussion Room 1">Discussion Room 1</option>
+              <option value="Discussion Room 2">Discussion Room 2</option>
+              <option value="Learning Support Unit Room (LSU)">Learning Support Unit Room (LSU)</option>
+              <option value="Video Conferencing Room">Video Conferencing Room</option>
+              <option value="Therapy Room">Therapy Room</option>
+              <option value="Computer Room">Computer Room</option>
+              <option value="Cyberlab">Cyberlab</option>
+            </select>
+          </div>
+
+          <!-- MEDAN TAMBAHAN: Purpose of Booking -->
+          <div class="form-group">
+            <label for="purpose">Tujuan Tempahan</label>
+            <input type="text" id="purpose" placeholder="Contoh: Perbincangan / FYP" required>
+          </div>
+
+          <div class="form-group">
+            <label for="booking-date">Tarikh Tempahan (Isnin - Jumaat)</label>
+            <input type="date" id="booking-date" required>
+          </div>
+
+          <div class="form-group">
+            <label for="start-time">Masa Mula</label>
+            <input type="time" id="start-time" required>
+          </div>
+
+          <div class="form-group">
+            <label for="end-time">Masa Tamat</label>
+            <input type="time" id="end-time" required>
+          </div>
+
+        </div>
+
+        <button type="submit" class="btn-submit" id="submit-btn">Hantar Tempahan</button>
+      </form>
+    </div>
+  </div>
+
+  <footer>
+    &copy; TVETMARA MARA Japan Industrial Institute (MJII). Hak Cipta Terpelihara. Sistem Pengurusan Perpustakaan Shizuoka.
+  </footer>
+
+  <!-- Firebase JavaScript Modular SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // Konfigurasi Firebase Anda
+    const firebaseConfig = {
+      apiKey: "AIzaSyCsUiMDYZrWaB0WU2jAFGA-1BDhrGIN_MU",
+      authDomain: "shizuoka-library.firebaseapp.com",
+      projectId: "shizuoka-library",
+      storageBucket: "shizuoka-library.firebasestorage.app",
+      messagingSenderId: "680884767902",
+      appId: "1:6808847767902:web:131ff063a25885a64ebf8f",
+      measurementId: "G-40MPVEK8W3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // URL Google Apps Script Web App
+    const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbwhHQRQ8songQaaCgz3HNJ_l79Pp8vF4xRLm82eQ1390UTC6nl3KnZdeClUrNXqp3l_Qg/exec";
+
+    const roomList = [
+      "Discussion Room 1",
+      "Discussion Room 2",
+      "Learning Support Unit Room (LSU)",
+      "Video Conferencing Room",
+      "Therapy Room",
+      "Computer Room",
+      "Cyberlab"
+    ];
+
+    let currentReservations = [];
+
+    function timeToMinutes(timeStr) {
+      const [hours, minutes] = timeStr.split(':').map(Number);
+      return hours * 60 + minutes;
+    }
+
+    function isValidSessionTime(startMin, endMin) {
+      const session1Start = 8 * 60;   
+      const session1End = 17 * 60;   
+      const session2Start = 20 * 60;  
+      let session2End = 24 * 60;     
+
+      if (endMin === 0) endMin = 24 * 60;
+
+      const inSession1 = (startMin >= session1Start && endMin <= session1End);
+      const inSession2 = (startMin >= session2Start && endMin <= session2End);
+
+      return (inSession1 || inSession2);
+    }
+
+    function listenReservations() {
+      const reservationsRef = collection(db, "shizuoka_bookings");
+      
+      onSnapshot(reservationsRef, (snapshot) => {
+        currentReservations = [];
+        snapshot.forEach((doc) => {
+          currentReservations.push({ id: doc.id, ...doc.data() });
+        });
+        renderPublicStatus();
+      });
+    }
+
+    function renderPublicStatus() {
+      const dateInput = document.getElementById('status-date-filter');
+      const selectedDate = dateInput.value;
+      const dayLabel = document.getElementById('selected-day-label');
+      const tableBody = document.getElementById('public-status-list');
+
+      tableBody.innerHTML = '';
+
+      if (!selectedDate) {
+        dayLabel.innerText = '';
+        return;
+      }
+
+      const dateObj = new Date(selectedDate);
+      const days = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+      const dayName = days[dateObj.getDay()];
+      dayLabel.innerText = `(${dayName})`;
+
+      const activeBookingsOnDate = currentReservations.filter(res => res.date === selectedDate);
+
+      roomList.forEach(room => {
+        const roomBookings = activeBookingsOnDate.filter(res => res.room === room);
+        const isOccupied = roomBookings.length > 0;
+
+        let timeDetails = '-';
+        if (isOccupied) {
+          timeDetails = roomBookings.map(b => `${b.startTime} - ${b.endTime}`).join(', ');
+        }
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td><strong>${room}</strong></td>
+          <td>
+            <span class="badge ${isOccupied ? 'badge-occupied' : 'badge-available'}">
+              ${isOccupied ? 'Ditempah' : 'Kosong'}
+            </span>
+          </td>
+          <td>${timeDetails}</td>
+        `;
+        tableBody.appendChild(row);
+      });
+    }
+
+    document.getElementById('booking-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const bookingDate = document.getElementById('booking-date').value;
+      const startTime = document.getElementById('start-time').value;
+      const endTime = document.getElementById('end-time').value;
+      const room = document.getElementById('room-select').value;
+
+      const dateObj = new Date(bookingDate);
+      const dayOfWeek = dateObj.getDay();
+      if (dayOfWeek === 0 || dayOfWeek === 6) {
+        alert("Tempahan hanya dibenarkan dari hari Isnin hingga Jumaat sahaja.");
+        return;
+      }
+
+      const startMin = timeToMinutes(startTime);
+      let endMin = timeToMinutes(endTime);
+      if (endMin === 0) endMin = 24 * 60;
+
+      if (startMin >= endMin) {
+        alert("Masa tamat mestilah selepas masa mula.");
+        return;
+      }
+
+      if (!isValidSessionTime(startMin, endMin)) {
+        alert("Masa yang dipilih mestilah sepenuhnya dalam waktu operasi yang sah:\n- Sesi 1: 08:00 AM hingga 05:00 PM\n- Sesi 2: 08:00 PM hingga 12:00 AM (Tengah Malam)");
+        return;
+      }
+
+      const hasOverlap = currentReservations.some(res => {
+        if (res.room === room && res.date === bookingDate) {
+          const resStart = timeToMinutes(res.startTime);
+          let resEnd = timeToMinutes(res.endTime);
+          if (resEnd === 0) resEnd = 24 * 60;
+
+          return (startMin < resEnd && endMin > resStart);
+        }
+        return false;
+      });
+
+      if (hasOverlap) {
+        alert(`Maaf, ${room} telah pun ditempah untuk slot masa yang dipilih pada ${bookingDate}. Sila pilih masa atau bilik lain.`);
+        return;
+      }
+
+      const btn = document.getElementById('submit-btn');
+      btn.innerText = "Menghantar...";
+      btn.disabled = true;
+
+      try {
+        // Objek data tempahan
+        const bookingPayload = {
+          name: document.getElementById('fullname').value,
+          phone: document.getElementById('phone').value,
+          className: document.getElementById('classname').value,
+          room: room,
+          purpose: document.getElementById('purpose').value,
+          date: bookingDate,
+          startTime: startTime,
+          endTime: endTime,
+          createdAt: new Date().toISOString()
+        };
+
+        // 1. Simpan ke Firebase Firestore
+        await addDoc(collection(db, "shizuoka_bookings"), bookingPayload);
+
+        // 2. Hantar data ke Google Sheets menerusi Google Apps Script
+        fetch(GOOGLE_SHEET_URL, {
+          method: "POST",
+          body: JSON.stringify(bookingPayload)
+        }).catch(err => console.error("Ralat Google Sheets:", err));
+
+        alert("Tempahan anda berjaya dihantar!");
+        document.getElementById('booking-form').reset();
+        document.getElementById('status-date-filter').value = bookingDate;
+      } catch (err) {
+        alert("Ralat semasa menyimpan tempahan: " + err.message);
+      } finally {
+        btn.innerText = "Hantar Tempahan";
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('status-date-filter').addEventListener('change', renderPublicStatus);
+
+    window.onload = function() {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('status-date-filter').value = today;
+      document.getElementById('booking-date').value = today;
+      listenReservations();
+    };
+  </script>
+</body>
+</html>
